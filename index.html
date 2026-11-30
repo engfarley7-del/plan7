@@ -230,6 +230,8 @@ const initial=[
  {id:19,title:"Precisamec CT torque",date:"2027-01-05",time:"",type:"receber",value:1400,who:"Precisamec",notes:"",done:false,alert:"Dia do recebimento a confirmar."},
  {id:20,title:"Precisamec Ar Comp.",date:"2026-12-05",time:"",type:"receber",value:1400,who:"Precisamec",notes:"",done:false,alert:"Dia do recebimento a confirmar."},
  {id:21,title:"Precisamec Ar Comp.",date:"2027-01-05",time:"",type:"receber",value:1400,who:"Precisamec",notes:"",done:false,alert:"Dia do recebimento a confirmar."},
+ {id:22,title:"Comprar materiais para a instalação do Allbox",date:"2026-11-30",time:"",type:"outro",value:"",who:"Irmã Rotilene",notes:"",done:false},
+ {id:23,title:"Instalação do Allbox",date:"2026-12-01",time:"",type:"servico",value:"",who:"Irmã Rotilene",notes:"Dia todo.",done:false},
  {id:4,title:"Receber contrato (planejamento)",date:"2026-12-05",time:"",type:"receber",value:800,who:"LG Instalações",notes:"",done:false},
  {id:5,title:"Receber pagamento",date:"2026-12-05",time:"",type:"receber",value:750,who:"Burim Refrigeração",notes:"",done:false}
 ];
@@ -341,6 +343,13 @@ try{
   if(!localStorage.getItem("organizador-mig15")){
     for(const n of initial.filter(x=>x.id>=17&&x.id<=21)) if(!tasks.some(t=>t.id===n.id)) tasks.push({...n});
     save(); localStorage.setItem("organizador-mig15","1");
+  }
+}catch(e){}
+
+try{
+  if(!localStorage.getItem("organizador-mig16")){
+    for(const n of initial.filter(x=>x.id===22||x.id===23)) if(!tasks.some(t=>t.id===n.id)) tasks.push({...n});
+    save(); localStorage.setItem("organizador-mig16","1");
   }
 }catch(e){}
 
