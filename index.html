@@ -235,6 +235,7 @@ const initial=[
  {id:24,title:"Fazer vistoria no carro",date:"2026-12-01",time:"",type:"outro",value:"",who:"",notes:"",done:false},
  {id:25,title:"Mandar mensagem ao CREA para saber o andamento",date:"2026-12-01",time:"",type:"outro",value:"",who:"CREA",notes:"",done:false},
  {id:26,title:"Mandar mensagem ao Pedro da Proativa para tentar parceria de trabalho ou trabalho freelance",date:"2026-12-01",time:"",type:"outro",value:"",who:"Pedro (Proativa)",notes:"",done:false},
+ {id:27,title:"Mandar mensagem ao Diego Itaru, da FS, para saber de vagas de trabalho na FS Primavera do Leste",date:"2026-12-01",time:"",type:"outro",value:"",who:"Diego Itaru (FS)",notes:"",done:false},
  {id:4,title:"Receber contrato (planejamento)",date:"2026-12-05",time:"",type:"receber",value:800,who:"LG Instalações",notes:"",done:false},
  {id:5,title:"Receber pagamento",date:"2026-12-05",time:"",type:"receber",value:750,who:"Burim Refrigeração",notes:"",done:false}
 ];
@@ -388,6 +389,13 @@ try{
   if(!localStorage.getItem("organizador-mig20")){
     for(const n of initial.filter(x=>x.id===26)) if(!tasks.some(t=>t.id===n.id)) tasks.push({...n});
     save(); localStorage.setItem("organizador-mig20","1");
+  }
+}catch(e){}
+
+try{
+  if(!localStorage.getItem("organizador-mig21")){
+    for(const n of initial.filter(x=>x.id===27)) if(!tasks.some(t=>t.id===n.id)) tasks.push({...n});
+    save(); localStorage.setItem("organizador-mig21","1");
   }
 }catch(e){}
 
