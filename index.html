@@ -232,6 +232,8 @@ const initial=[
  {id:21,title:"Precisamec Ar Comp.",date:"2027-01-05",time:"",type:"receber",value:1400,who:"Precisamec",notes:"",done:false,alert:"Dia do recebimento a confirmar."},
  {id:22,title:"Comprar materiais para a instalação do Wallbox",date:"2026-11-30",time:"",type:"outro",value:"",who:"Irmã Ruthilene",notes:"Cotação JP Materiais Elétricos nº 1351120 (vendedor João Vitor): total R$ 918,35, já com desconto de R$ 306,12. Itens: quadro de sobrepor 8P DIN; mini disjuntor 2P 40A; 2 DPS slim 45kA; DR 2P 40A; cabo 3x4mm² HEPR 1 m; haste de aterramento 2400 mm; cabo 1x6mm² verde 4 m e preto 70 m; conduíte flexível 20mm 50 m; 2 barras de eletroduto PVC 3/4; 5 curvas PVC 1.",done:false},
  {id:23,title:"Instalação do Wallbox",date:"2026-12-01",time:"",type:"servico",value:1818.35,who:"Irmã Ruthilene",notes:"Dia todo. Cabo subterrâneo do quadro da casa até o pilar da garagem, condulete no pilar e novo QDC com disjuntores, DR e DPS ao lado do Wallbox. Materiais R$ 918,35 + mão de obra R$ 900,00. Proposta de 27/11/2026.",done:false,alert:"Pendente: validade, prazo, forma de pagamento e garantia. Carregador Wallbox não incluso (não consta na cotação), a confirmar."},
+ {id:24,title:"Fazer vistoria no carro",date:"2026-12-01",time:"",type:"outro",value:"",who:"",notes:"",done:false},
+ {id:25,title:"Mandar mensagem ao CREA para saber o andamento",date:"2026-12-01",time:"",type:"outro",value:"",who:"CREA",notes:"",done:false},
  {id:4,title:"Receber contrato (planejamento)",date:"2026-12-05",time:"",type:"receber",value:800,who:"LG Instalações",notes:"",done:false},
  {id:5,title:"Receber pagamento",date:"2026-12-05",time:"",type:"receber",value:750,who:"Burim Refrigeração",notes:"",done:false}
 ];
@@ -371,6 +373,13 @@ try{
       if(n.alert&&!t.alert)t.alert=n.alert;
     }
     save(); localStorage.setItem("organizador-mig18","1");
+  }
+}catch(e){}
+
+try{
+  if(!localStorage.getItem("organizador-mig19")){
+    for(const n of initial.filter(x=>x.id===24||x.id===25)) if(!tasks.some(t=>t.id===n.id)) tasks.push({...n});
+    save(); localStorage.setItem("organizador-mig19","1");
   }
 }catch(e){}
 
