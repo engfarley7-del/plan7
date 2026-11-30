@@ -234,6 +234,7 @@ const initial=[
  {id:23,title:"Instalação do Wallbox",date:"2026-12-01",time:"",type:"servico",value:1818.35,who:"Irmã Ruthilene",notes:"Dia todo. Cabo subterrâneo do quadro da casa até o pilar da garagem, condulete no pilar e novo QDC com disjuntores, DR e DPS ao lado do Wallbox. Materiais R$ 918,35 + mão de obra R$ 900,00. Proposta de 27/11/2026.",done:false,alert:"Pendente: validade, prazo, forma de pagamento e garantia. Carregador Wallbox não incluso (não consta na cotação), a confirmar."},
  {id:24,title:"Fazer vistoria no carro",date:"2026-12-01",time:"",type:"outro",value:"",who:"",notes:"",done:false},
  {id:25,title:"Mandar mensagem ao CREA para saber o andamento",date:"2026-12-01",time:"",type:"outro",value:"",who:"CREA",notes:"",done:false},
+ {id:26,title:"Mandar mensagem ao Pedro da Proativa para tentar parceria de trabalho ou trabalho freelance",date:"2026-12-01",time:"",type:"outro",value:"",who:"Pedro (Proativa)",notes:"",done:false},
  {id:4,title:"Receber contrato (planejamento)",date:"2026-12-05",time:"",type:"receber",value:800,who:"LG Instalações",notes:"",done:false},
  {id:5,title:"Receber pagamento",date:"2026-12-05",time:"",type:"receber",value:750,who:"Burim Refrigeração",notes:"",done:false}
 ];
@@ -380,6 +381,13 @@ try{
   if(!localStorage.getItem("organizador-mig19")){
     for(const n of initial.filter(x=>x.id===24||x.id===25)) if(!tasks.some(t=>t.id===n.id)) tasks.push({...n});
     save(); localStorage.setItem("organizador-mig19","1");
+  }
+}catch(e){}
+
+try{
+  if(!localStorage.getItem("organizador-mig20")){
+    for(const n of initial.filter(x=>x.id===26)) if(!tasks.some(t=>t.id===n.id)) tasks.push({...n});
+    save(); localStorage.setItem("organizador-mig20","1");
   }
 }catch(e){}
 
