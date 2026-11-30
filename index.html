@@ -130,8 +130,8 @@ input,select,textarea{width:100%;padding:11px;border:1px solid var(--line);borde
   </div>
 
   <div class="tabs" id="tabs">
-    <button class="tab on" data-f="all">Todos</button>
-    <button class="tab" data-f="pend">Pendentes</button>
+    <button class="tab on" data-f="pend">Pendentes</button>
+    <button class="tab" data-f="all">Todos</button>
     <button class="tab" data-f="done">Concluídos</button>
   </div>
 
@@ -235,7 +235,7 @@ const initial=[
  {id:4,title:"Receber contrato (planejamento)",date:"2026-12-05",time:"",type:"receber",value:800,who:"LG Instalações",notes:"",done:false},
  {id:5,title:"Receber pagamento",date:"2026-12-05",time:"",type:"receber",value:750,who:"Burim Refrigeração",notes:"",done:false}
 ];
-let tasks,filter="all",editing=null,mem=null;
+let tasks,filter="pend",editing=null,mem=null;
 function load(){try{const r=localStorage.getItem(KEY);if(r)return JSON.parse(r)}catch(e){}return mem||initial.map(x=>({...x}))}
 function save(){mem=tasks;try{localStorage.setItem(KEY,JSON.stringify(tasks))}catch(e){}}
 tasks=load();
