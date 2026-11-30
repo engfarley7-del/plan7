@@ -3,7 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Plan7 | Organizador de Tarefas</title>
+<title>Plan7 | Organizador</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Plan7">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0A1626">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500&display=swap" rel="stylesheet">
@@ -125,6 +132,10 @@ input,select,textarea{width:100%;padding:11px;border:1px solid var(--line);borde
   </div>
 
   <div id="pEv">
+  <div id="badgeBox" style="display:none;background:#F0F6FD;border:1px solid #BBD4F7;border-radius:16px;padding:12px 14px;margin-bottom:14px;font-size:.88rem">
+    <div style="margin-bottom:8px">Mostrar no ícone do aplicativo o número de eventos pendentes de hoje e atrasados.</div>
+    <button type="button" id="badgeBtn" class="btn p" style="flex:none;padding:9px 16px">Ativar contador no ícone</button>
+  </div>
   <div class="stats" style="grid-template-columns:1fr">
     <div class="stat"><b id="sPend">0</b><span>Eventos pendentes</span></div>
   </div>
@@ -439,6 +450,7 @@ const pairOf=t=>t.pair?tasks.find(x=>x.id===t.pair):null;
 const isShadow=t=>t.type==="receber"&&!!t.pair&&tasks.some(x=>x.id===t.pair&&x.type!=="receber");
 const isPaid=t=>{const p=pairOf(t);return p?p.done:!!t.paid};
 function render(){
+  try{updateBadge()}catch(e){}
   $("#hoje").textContent="Hoje é "+new Date().toLocaleDateString("pt-BR",{weekday:"long",day:"numeric",month:"long",year:"numeric"});
   $("#sPend").textContent=tasks.filter(t=>!t.done&&!isShadow(t)).length;
   document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("on",b.dataset.f===filter));
@@ -721,7 +733,31 @@ function setPage(p){
 }
 $("#nav").addEventListener("click",e=>{if(e.target.dataset.p)setPage(e.target.dataset.p)});
 
+/* ===== contador no ícone (eventos pendentes de hoje e atrasados) ===== */
+const isStandalone=()=>(window.matchMedia&&window.matchMedia("(display-mode: standalone)").matches)||window.navigator.standalone===true;
+function badgeCount(){
+  const t0=todayISO();
+  return tasks.filter(t=>!t.done&&!isShadow(t)&&t.date<=t0).length;
+}
+function updateBadge(){
+  try{
+    const n=badgeCount();
+    if(navigator.setAppBadge){ n>0?navigator.setAppBadge(n):navigator.clearAppBadge(); }
+  }catch(e){}
+}
+function badgeBox(){
+  const box=$("#badgeBox");
+  const ok=isStandalone()&&("Notification" in window)&&Notification.permission==="default";
+  box.style.display=ok?"block":"none";
+}
+$("#badgeBtn").onclick=()=>{
+  try{Notification.requestPermission().then(()=>{badgeBox();updateBadge()})}catch(e){}
+};
+document.addEventListener("visibilitychange",()=>{if(!document.hidden){render();if(page==="fin")renderFin();updateBadge();badgeBox()}});
+setInterval(updateBadge,60000);
+
 render();
+badgeBox();
 </script>
 </body>
 </html>
