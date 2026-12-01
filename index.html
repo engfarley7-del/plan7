@@ -11,6 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="Plan7">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#0A1626">
+<meta name="robots" content="noindex,nofollow">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500&display=swap" rel="stylesheet">
@@ -159,23 +160,6 @@ input,select,textarea{width:100%;padding:11px;border:1px solid var(--line);borde
     <div id="fList"></div>
   </div>
 
-  <details id="syncBox" style="margin-top:22px;background:#fff;border:1px solid var(--line);border-radius:16px;padding:12px 14px">
-    <summary style="cursor:pointer;font-weight:500">Dados e sincronização</summary>
-    <p id="syStat" style="font-size:.85rem;color:var(--mut);margin:10px 0"></p>
-    <div id="syOffBox">
-      <label>Código de sincronização</label>
-      <input id="syKey" autocomplete="off" autocapitalize="off" placeholder="Digite o código">
-      <div class="btns"><button type="button" class="btn p" id="syConnect">Conectar</button></div>
-    </div>
-    <div id="syOnBox" style="display:none">
-      <div class="btns"><button type="button" class="btn" id="syNow">Sincronizar agora</button><button type="button" class="btn" id="syOff">Desconectar</button></div>
-    </div>
-    <div id="syPushBox" style="display:none"><div class="btns"><button type="button" class="btn p" id="syPush">Enviar dados deste aparelho para a nuvem</button></div></div>
-    <label style="margin-top:16px">Backup</label>
-    <div class="btns" style="margin-top:6px"><button type="button" class="btn" id="bkCopy">Copiar backup</button></div>
-    <textarea id="bkText" rows="3" placeholder="Para restaurar, cole o backup aqui" style="margin-top:8px"></textarea>
-    <div class="btns" style="margin-top:8px"><button type="button" class="btn" id="bkRestore">Restaurar backup</button></div>
-  </details>
 </div>
 
 <button class="fab" id="add">+ Novo evento</button>
@@ -269,6 +253,7 @@ const initial=[
  {id:5,title:"Receber pagamento",date:"2026-12-05",time:"",type:"receber",value:750,who:"Burim Refrigeração",notes:"",done:false}
 ];
 let tasks,filter="pend",editing=null,mem=null;
+let hadData=false;try{hadData=localStorage.getItem(KEY)!==null}catch(e){}
 function load(){try{const r=localStorage.getItem(KEY);if(r)return JSON.parse(r)}catch(e){}return mem||initial.map(x=>({...x}))}
 function save(){mem=tasks;try{localStorage.setItem(KEY,JSON.stringify(tasks))}catch(e){}touch()}
 tasks=load();
@@ -776,14 +761,14 @@ $("#badgeBtn").onclick=()=>{
   try{Notification.requestPermission().then(()=>{badgeBox();updateBadge()})}catch(e){}
 };
 document.addEventListener("visibilitychange",async()=>{if(!document.hidden){
-  if(getKey()){const r=await syncPull(true);if(r==="adopted")afterAdopt()}
+  {const r=await syncPull();if(r==="adopted"||r==="merged")afterAdopt()}
   render();if(page==="fin")renderFin();updateBadge();badgeBox()}});
 setInterval(updateBadge,60000);
 
-/* =================== SINCRONIZAÇÃO (nuvem do Netlify) =================== */
-const SK="plan7-sync-key", SU="plan7-updated";
+/* =================== SINCRONIZAÇÃO AUTOMÁTICA (nuvem do Netlify) =================== */
+const SYNC_KEY="tetqvajbyxbb";
+const SU="plan7-updated", SM="plan7-merged-v1";
 let migrating=false, pushT=null;
-const getKey=()=>{try{return localStorage.getItem(SK)||""}catch(e){return ""}};
 const getStamp=()=>{try{return Number(localStorage.getItem(SU))||0}catch(e){return 0}};
 const setStamp=v=>{try{localStorage.setItem(SU,String(v))}catch(e){}};
 function touch(){ if(migrating)return; setStamp(Date.now()); schedulePush(); }
@@ -797,19 +782,13 @@ function collectDoc(){ if(!getStamp())setStamp(Date.now()); return {updatedAt:ge
 async function api(method,body){
   const ctrl=new AbortController(), to=setTimeout(()=>ctrl.abort(),8000);
   try{
-    return await fetch("/api/sync",{method,headers:{"x-sync-key":getKey(),"content-type":"application/json"},
+    return await fetch("/api/sync",{method,headers:{"x-sync-key":SYNC_KEY,"content-type":"application/json"},
       body:body?JSON.stringify(body):undefined,signal:ctrl.signal,cache:"no-store"});
   }finally{clearTimeout(to)}
 }
-function setSyncStatus(m){const e=$("#syStat");if(e)e.textContent=m}
-function schedulePush(){ if(!getKey())return; clearTimeout(pushT); pushT=setTimeout(syncPush,700); }
+function schedulePush(){ clearTimeout(pushT); pushT=setTimeout(syncPush,700); }
 async function syncPush(){
-  if(!getKey())return false;
-  try{
-    const r=await api("PUT",collectDoc());
-    setSyncStatus(r.ok?"Salvo na nuvem às "+new Date().toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"}):"Não consegui salvar na nuvem ("+r.status+"). Os dados continuam salvos neste aparelho.");
-    return r.ok;
-  }catch(e){ setSyncStatus("Sem conexão: salvo só neste aparelho por enquanto."); return false; }
+  try{ const r=await api("PUT",collectDoc()); return r.ok; }catch(e){ return false; }
 }
 function adopt(doc){
   tasks=doc.tasks; fin=doc.fin; mem=tasks; finMem=fin;
@@ -824,73 +803,69 @@ function afterAdopt(){
   migrating=true;migrateTasks();migrateFin();reconcile();migrating=false;
   render();if(page==="fin")renderFin();
 }
-/* retorna: "adopted" | "empty" | "same" | "pushed" | "unauthorized" | "error" */
-async function syncPull(auto){
+/* junção na primeira conexão de cada aparelho: nada se perde */
+const canon=o=>JSON.stringify(o,Object.keys(o||{}).sort());
+function mergeItem(a,b,seed){
+  if(canon(a)===canon(b))return a;
+  if(!!a.done!==!!b.done)return a.done?a:b;                 // andamento nunca volta atrás
+  const sa=seed&&canon(a)===canon(seed), sb=seed&&canon(b)===canon(seed);
+  if(sa&&!sb)return b; if(sb&&!sa)return a;                  // a versão editada vence a de exemplo
+  return a;
+}
+function mergeList(la,lb,seeds){
+  const out=[],seen=new Set(),mb=new Map((lb||[]).map(x=>[x.id,x]));
+  for(const a of (la||[])){seen.add(a.id);out.push(mb.has(a.id)?mergeItem(a,mb.get(a.id),seeds[a.id]):a)}
+  for(const b of (lb||[]))if(!seen.has(b.id))out.push(b);
+  return out;
+}
+function mergeDocs(L,R){
+  const tSeeds=Object.fromEntries(initial.map(x=>[x.id,x]));
+  const fSeeds=Object.fromEntries(finSeed.items.map(x=>[x.id,x]));
+  const rSeeds=Object.fromEntries(finSeed.recurring.map(x=>[x.id,x]));
+  const lf=L.fin||{},rf=R.fin||{};
+  const flags=Object.assign({},R.flags||{},L.flags||{});
+  return {
+    updatedAt:Date.now(),
+    tasks:mergeList(L.tasks,R.tasks,tSeeds),
+    fin:{skips:Object.assign({},rf.skips,lf.skips),
+         recurring:mergeList(lf.recurring,rf.recurring,rSeeds),
+         items:mergeList(lf.items,rf.items,fSeeds)},
+    flags
+  };
+}
+/* retorna: "adopted" | "merged" | "pushed" | "same" | "error" */
+async function syncPull(){
   try{
     const r=await api("GET");
-    if(r.status===401)return "unauthorized";
-    if(!r.ok){setSyncStatus("Erro na nuvem ("+r.status+")");return "error"}
+    if(!r.ok)return "error";
     const doc=await r.json();
-    if(!doc)return "empty";                       // nuvem vazia: nunca envia sozinho
+    if(!doc){ if(!getStamp())setStamp(Date.now()); await syncPush(); try{localStorage.setItem(SM,"1")}catch(e){} return "pushed"; }
+    let merged=false; try{merged=localStorage.getItem(SM)==="1"}catch(e){}
+    if(!merged){
+      adopt(mergeDocs(collectDoc(),doc));
+      try{localStorage.setItem(SM,"1")}catch(e){}
+      await syncPush(); return "merged";
+    }
     const mine=getStamp();
-    if(!mine||doc.updatedAt>mine){adopt(doc);return "adopted"}
+    if(doc.updatedAt>mine){adopt(doc);return "adopted"}
     if(doc.updatedAt<mine){await syncPush();return "pushed"}
     return "same";
-  }catch(e){setSyncStatus("Sem conexão: usando os dados deste aparelho.");return "error"}
+  }catch(e){return "error"}
 }
-function syncUi(){
-  const on=!!getKey();
-  $("#syOnBox").style.display=on?"block":"none";
-  $("#syOffBox").style.display=on?"none":"block";
-  $("#syPushBox").style.display="none";
-  if(!on)setSyncStatus("Sincronização desligada. Os dados ficam só neste aparelho.");
-}
-$("#syConnect").onclick=async()=>{
-  const k=$("#syKey").value.trim();if(!k)return;
-  try{localStorage.setItem(SK,k)}catch(e){}
-  setSyncStatus("Conectando...");
-  const r=await syncPull(false);
-  if(r==="unauthorized"){try{localStorage.removeItem(SK)}catch(e){}setSyncStatus("Código inválido. Confira e tente de novo.");syncUi();return}
-  if(r==="error"){return}
-  syncUi();
-  if(r==="adopted"){afterAdopt();setSyncStatus("Conectado. Os dados da nuvem foram carregados neste aparelho.")}
-  else if(r==="empty"){$("#syPushBox").style.display="block";setSyncStatus("Conectado, mas a nuvem está vazia. Se os dados deste aparelho são os corretos, toque em Enviar.")}
-  else setSyncStatus("Conectado e em dia.");
-};
-$("#syPush").onclick=async()=>{ setStamp(Date.now()); $("#syPushBox").style.display="none"; await syncPush(); };
-$("#syNow").onclick=async()=>{
-  setSyncStatus("Sincronizando...");
-  const r=await syncPull(false);
-  if(r==="adopted"){afterAdopt();setSyncStatus("Dados atualizados com a nuvem.")}
-  else if(r==="empty"){$("#syPushBox").style.display="block";setSyncStatus("A nuvem está vazia. Toque em Enviar para guardar os dados deste aparelho.")}
-  else if(r==="same")setSyncStatus("Tudo em dia.");
-  else if(r==="unauthorized")setSyncStatus("Código não aceito. Desconecte e conecte de novo.");
-};
-$("#syOff").onclick=()=>{try{localStorage.removeItem(SK)}catch(e){}syncUi()};
-$("#bkCopy").onclick=async()=>{
-  const txt=JSON.stringify(collectDoc());
-  try{await navigator.clipboard.writeText(txt);setSyncStatus("Backup copiado. Cole em um lugar seguro ou no outro aparelho.")}
-  catch(e){$("#bkText").value=txt;setSyncStatus("Não consegui copiar sozinho. O backup está na caixa abaixo: selecione tudo e copie.")}
-};
-$("#bkRestore").onclick=()=>{
-  try{
-    const doc=JSON.parse($("#bkText").value.trim());
-    if(!doc||!Array.isArray(doc.tasks)||typeof doc.fin!=="object")throw 0;
-    doc.updatedAt=Date.now();adopt(doc);afterAdopt();schedulePush();
-    $("#bkText").value="";setSyncStatus("Backup restaurado neste aparelho.");
-  }catch(e){setSyncStatus("Esse texto não parece um backup válido.")}
-};
 async function boot(){
   migrating=true;
-  if(getKey()){ await syncPull(true); }
+  await syncPull();
   migrateTasks();migrateFin();reconcile();migrating=false;
-  render();if(page==="fin")renderFin();badgeBox();syncUi();
+  render();if(page==="fin")renderFin();badgeBox();
 }
+setInterval(async()=>{
+  if(document.hidden)return;
+  const r=await syncPull(); if(r==="adopted"||r==="merged")afterAdopt();
+},120000);
 
-syncUi();
-if(getKey()){ render(); badgeBox(); boot(); }
-else{ migrating=true;migrateTasks();migrateFin();reconcile();migrating=false; render(); badgeBox(); }
-
+if(hadData){ migrating=true;migrateTasks();migrateFin();reconcile();migrating=false; render(); badgeBox(); }
+else{ $("#list").innerHTML='<div class="empty">Carregando...</div>'; }
+boot();
 </script>
 </body>
 </html>
