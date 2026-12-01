@@ -134,7 +134,7 @@ input,select,textarea{width:100%;padding:11px;border:1px solid var(--line);borde
 
   <div id="pEv">
   <div id="badgeBox" style="display:none;background:#F0F6FD;border:1px solid #BBD4F7;border-radius:16px;padding:12px 14px;margin-bottom:14px;font-size:.88rem">
-    <div style="margin-bottom:8px">Mostrar no ícone do aplicativo o número de eventos pendentes de hoje e atrasados.</div>
+    <div id="badgeTxt" style="margin-bottom:8px"></div>
     <button type="button" id="badgeBtn" class="btn p" style="flex:none;padding:9px 16px">Ativar contador no ícone</button>
   </div>
   <div class="stats" style="grid-template-columns:1fr">
@@ -749,13 +749,20 @@ function badgeCount(){
 function updateBadge(){
   try{
     const n=badgeCount();
-    if(navigator.setAppBadge){ n>0?navigator.setAppBadge(n):navigator.clearAppBadge(); }
+    if(navigator.setAppBadge){ (n>0?navigator.setAppBadge(n):navigator.clearAppBadge()).catch(()=>{}); }
   }catch(e){}
 }
 function badgeBox(){
-  const box=$("#badgeBox");
-  const ok=isStandalone()&&("Notification" in window)&&Notification.permission==="default";
-  box.style.display=ok?"block":"none";
+  const box=$("#badgeBox"), txt=$("#badgeTxt"), btn=$("#badgeBtn");
+  const ios=/iPhone|iPad|iPod/.test(navigator.userAgent||"");
+  const st=isStandalone();
+  let msg="",showBtn=false;
+  if(!st){ if(ios)msg="Para o número aparecer no ícone, o Plan7 precisa estar instalado: toque em Compartilhar, depois em Adicionar à Tela de Início, e abra o aplicativo por esse ícone novo."; }
+  else if(!("Notification" in window)||!navigator.setAppBadge){ msg="Este iPhone ainda não oferece o contador no ícone. É preciso o iOS 16.4 ou mais novo."; }
+  else if(Notification.permission==="default"){ msg="Mostrar no ícone do aplicativo o número de eventos pendentes de hoje e atrasados."; showBtn=true; }
+  else if(Notification.permission==="denied"){ msg="As notificações do Plan7 estão bloqueadas. Abra Ajustes do iPhone, toque em Notificações, depois em Plan7, e permita as notificações e os Selos."; }
+  txt.textContent=msg; btn.style.display=showBtn?"":"none";
+  box.style.display=msg?"block":"none";
 }
 $("#badgeBtn").onclick=()=>{
   try{Notification.requestPermission().then(()=>{badgeBox();updateBadge()})}catch(e){}
