@@ -825,12 +825,21 @@ function adopt(doc){
   try{
     localStorage.setItem(KEY,JSON.stringify(tasks));
     localStorage.setItem(FKEY,JSON.stringify(fin));
-    for(const k in (doc.flags||{}))localStorage.setItem(k,doc.flags[k]);
+    const fl=doc.flags||{};
+    for(let i=localStorage.length-1;i>=0;i--){const k=localStorage.key(i);
+      if((k.startsWith("organizador-mig")||k.startsWith("plan7-mig-"))&&!(k in fl))localStorage.removeItem(k)}
+    for(const k in fl)localStorage.setItem(k,fl[k]);
     localStorage.setItem(SU,String(doc.updatedAt||Date.now()));
   }catch(e){}
 }
-function afterAdopt(){
+/* roda as migracoes; se algo mudou de fato, carimba e envia para a nuvem */
+function runMig(){
+  const before=JSON.stringify([tasks,fin]);
   migrating=true;migrateTasks();migrateFin();reconcile();migrating=false;
+  if(JSON.stringify([tasks,fin])!==before)touch();
+}
+function afterAdopt(){
+  runMig();
   render();if(page==="fin")renderFin();
 }
 /* junção na primeira conexão de cada aparelho: nada se perde */
@@ -885,7 +894,7 @@ async function syncPull(){
 }
 async function boot(){
   await syncPull();
-  migrating=true;migrateTasks();migrateFin();reconcile();migrating=false;
+  runMig();
   render();if(page==="fin")renderFin();badgeBox();
 }
 setInterval(async()=>{
@@ -893,9 +902,21 @@ setInterval(async()=>{
   const r=await syncPull(); if(r==="adopted"||r==="merged")afterAdopt();
 },120000);
 
-if(hadData){ migrating=true;migrateTasks();migrateFin();reconcile();migrating=false; render(); badgeBox(); }
+if(hadData){ render(); badgeBox(); }
 else{ $("#list").innerHTML='<div class="empty">Carregando...</div>'; }
 boot();
+
+/* atualização automática: se saiu versão nova do site, recarrega sozinho */
+const BUILD="20261202-3";
+async function checkVersion(){
+  try{
+    const r=await fetch("/version.json?_="+Date.now(),{cache:"no-store"});
+    if(!r.ok)return; const v=(await r.json()).v;
+    if(v&&v!==BUILD){ await flushPush(); location.reload(); }
+  }catch(e){}
+}
+checkVersion();
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkVersion()});
 </script>
 </body>
 </html>
