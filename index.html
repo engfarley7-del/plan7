@@ -771,10 +771,11 @@ function badgeBox(){
 $("#badgeBtn").onclick=()=>{
   try{Notification.requestPermission().then(()=>{badgeBox();updateBadge()})}catch(e){}
 };
-document.addEventListener("visibilitychange",async()=>{if(document.hidden){updateBadge();return}if(!document.hidden){
+document.addEventListener("visibilitychange",async()=>{if(document.hidden){updateBadge();flushPush();return}if(!document.hidden){
   {const r=await syncPull();if(r==="adopted"||r==="merged")afterAdopt()}
   render();if(page==="fin")renderFin();updateBadge();badgeBox()}});
 setInterval(updateBadge,60000);
+window.addEventListener("pagehide",()=>{flushPush()});
 
 /* =================== SINCRONIZAÇÃO AUTOMÁTICA (nuvem do Netlify) =================== */
 const SYNC_KEY="tetqvajbyxbb";
@@ -790,17 +791,26 @@ function collectFlags(){
   return f;
 }
 function collectDoc(){ if(!getStamp())setStamp(Date.now()); return {updatedAt:getStamp(),tasks,fin,flags:collectFlags()}; }
-async function api(method,body){
+async function api(method,body,keep){
   const ctrl=new AbortController(), to=setTimeout(()=>ctrl.abort(),8000);
   try{
     return await fetch("/api/sync",{method,headers:{"x-sync-key":SYNC_KEY,"content-type":"application/json"},
-      body:body?JSON.stringify(body):undefined,signal:ctrl.signal,cache:"no-store"});
+      body:body?JSON.stringify(body):undefined,signal:ctrl.signal,cache:"no-store",keepalive:!!keep});
   }finally{clearTimeout(to)}
 }
-function schedulePush(){ clearTimeout(pushT); pushT=setTimeout(syncPush,700); }
-async function syncPush(){
-  try{ const r=await api("PUT",collectDoc()); return r.ok; }catch(e){ return false; }
+let dirty=false; try{dirty=localStorage.getItem("plan7-dirty")==="1"}catch(e){}
+const setDirty=v=>{dirty=v;try{localStorage.setItem("plan7-dirty",v?"1":"0")}catch(e){}};
+function schedulePush(){ setDirty(true); clearTimeout(pushT); pushT=setTimeout(syncPush,700); }
+async function syncPush(keep){
+  clearTimeout(pushT);
+  try{
+    const r=await api("PUT",collectDoc(),keep);
+    if(r.ok){setDirty(false);return true}
+  }catch(e){}
+  setDirty(true); clearTimeout(pushT); pushT=setTimeout(syncPush,15000);   // tenta de novo sozinho
+  return false;
 }
+function flushPush(){ if(dirty)syncPush(true) }
 function adopt(doc){
   tasks=doc.tasks; fin=doc.fin; mem=tasks; finMem=fin;
   try{
@@ -858,15 +868,15 @@ async function syncPull(){
       await syncPush(); return "merged";
     }
     const mine=getStamp();
-    if(doc.updatedAt>mine){adopt(doc);return "adopted"}
+    if(dirty&&doc.updatedAt<=mine){await syncPush();return "pushed"}
+    if(doc.updatedAt>mine&&!dirty){adopt(doc);return "adopted"}
     if(doc.updatedAt<mine){await syncPush();return "pushed"}
     return "same";
   }catch(e){return "error"}
 }
 async function boot(){
-  migrating=true;
   await syncPull();
-  migrateTasks();migrateFin();reconcile();migrating=false;
+  migrating=true;migrateTasks();migrateFin();reconcile();migrating=false;
   render();if(page==="fin")renderFin();badgeBox();
 }
 setInterval(async()=>{
