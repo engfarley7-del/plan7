@@ -746,11 +746,14 @@ function badgeCount(){
   const t0=todayISO();
   return tasks.filter(t=>!t.done&&!isShadow(t)&&t.date<=t0).length;
 }
+let badgeStatus="";
 function updateBadge(){
   try{
     const n=badgeCount();
-    if(navigator.setAppBadge){ (n>0?navigator.setAppBadge(n):navigator.clearAppBadge()).catch(()=>{}); }
-  }catch(e){}
+    if(!navigator.setAppBadge){badgeStatus="";return}
+    const pr=(n>0?navigator.setAppBadge(n):navigator.clearAppBadge());
+    Promise.resolve(pr).then(()=>{badgeStatus="Enviado ao ícone: "+n+" pendente(s) (hoje e atrasados).";badgeBox()}).catch(e=>{badgeStatus="O iPhone recusou o contador: "+((e&&e.message)||e);badgeBox()});
+  }catch(e){badgeStatus="Erro: "+((e&&e.message)||e);badgeBox()}
 }
 function badgeBox(){
   const box=$("#badgeBox"), txt=$("#badgeTxt"), btn=$("#badgeBtn");
@@ -761,13 +764,14 @@ function badgeBox(){
   else if(!("Notification" in window)||!navigator.setAppBadge){ msg="Este iPhone ainda não oferece o contador no ícone. É preciso o iOS 16.4 ou mais novo."; }
   else if(Notification.permission==="default"){ msg="Mostrar no ícone do aplicativo o número de eventos pendentes de hoje e atrasados."; showBtn=true; }
   else if(Notification.permission==="denied"){ msg="As notificações do Plan7 estão bloqueadas. Abra Ajustes do iPhone, toque em Notificações, depois em Plan7, e permita as notificações e os Selos."; }
+  if(!msg&&st&&badgeStatus){ msg=badgeStatus+" Se o número não aparece no ícone, abra Ajustes do iPhone, Notificações, Plan7, e ligue Permitir notificações e Selos."; }
   txt.textContent=msg; btn.style.display=showBtn?"":"none";
   box.style.display=msg?"block":"none";
 }
 $("#badgeBtn").onclick=()=>{
   try{Notification.requestPermission().then(()=>{badgeBox();updateBadge()})}catch(e){}
 };
-document.addEventListener("visibilitychange",async()=>{if(!document.hidden){
+document.addEventListener("visibilitychange",async()=>{if(document.hidden){updateBadge();return}if(!document.hidden){
   {const r=await syncPull();if(r==="adopted"||r==="merged")afterAdopt()}
   render();if(page==="fin")renderFin();updateBadge();badgeBox()}});
 setInterval(updateBadge,60000);
